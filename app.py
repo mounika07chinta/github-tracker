@@ -6,6 +6,8 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
+from insights import ai_summary, facts_text, weekly_facts
+
 DB_PATH = Path(__file__).parent / "data" / "github_tracker.db"
 
 st.set_page_config(page_title="GitHub Tracker", page_icon="📈", layout="wide")
@@ -42,6 +44,8 @@ def daily_chart(data, y_title):
 traffic, repos, profile = load_data()
 latest_repos = repos[repos["date"] == repos["date"].max()]
 latest_profile = profile.sort_values("date").iloc[-1]
+followers = int(latest_profile["followers"])
+total_stars = int(latest_repos["stars"].sum())
 
 st.title("📈 GitHub Tracker")
 st.caption(
@@ -52,11 +56,21 @@ st.caption(
 
 # --- Headline numbers ---
 col1, col2, col3, col4 = st.columns(4)
-col1.metric("Followers", int(latest_profile["followers"]))
-col2.metric("Total stars", int(latest_repos["stars"].sum()))
+col1.metric("Followers", followers)
+col2.metric("Total stars", total_stars)
 col3.metric("Total views", int(traffic.loc[traffic["metric"] == "views", "count"].sum()))
 col4.metric("Total clones", int(traffic.loc[traffic["metric"] == "clones", "count"].sum()))
 st.caption("Clones include automated ones, such as deployment platforms and bots.")
+
+# --- AI weekly summary ---
+st.subheader("🤖 AI weekly summary")
+table, end = weekly_facts(traffic)
+facts = facts_text(table, end, followers, total_stars)
+if st.button("Generate summary"):
+    with st.spinner("Writing summary..."):
+        st.markdown(ai_summary(facts))
+with st.expander("Facts given to the AI (calculated by Python)"):
+    st.text(facts)
 
 # --- Traffic over time ---
 st.subheader("Daily traffic (all repos)")
