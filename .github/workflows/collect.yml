@@ -1,0 +1,36 @@
+name: Daily GitHub data collection
+
+on:
+  schedule:
+    - cron: "17 6 * * *"   # every day at 06:17 UTC (1:17 AM New York time)
+  workflow_dispatch:         # adds a "Run workflow" button for manual runs
+
+permissions:
+  contents: write            # lets the workflow commit the updated database
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install packages
+        run: pip install requests python-dotenv
+
+      - name: Collect today's data
+        env:
+          GITHUB_TOKEN: ${{ secrets.TRACKER_TOKEN }}
+          GITHUB_USERNAME: ${{ github.repository_owner }}
+        run: python collect.py
+
+      - name: Save the database to the repo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/github_tracker.db
+          git diff --staged --quiet || git commit -m "Daily data update"
+          git push
